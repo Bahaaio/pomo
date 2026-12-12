@@ -8,7 +8,6 @@ import (
 
 	"github.com/Bahaaio/pomo/actions"
 	"github.com/Bahaaio/pomo/config"
-	"github.com/Bahaaio/pomo/db"
 	"github.com/Bahaaio/pomo/ui/confirm"
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/progress"
@@ -173,9 +172,11 @@ func (m *Model) handleCompletion() tea.Cmd {
 
 	m.recordSession()
 
-	ctx, cancel := context.WithTimeout(context.Background(), actions.CommandTimeout)
-	m.commandsCancel = cancel
-	m.commandsWg = actions.RunPostActions(ctx, m.currentTask)
+	if m.runPostActions != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), actions.CommandTimeout)
+		m.commandsCancel = cancel
+		m.commandsWg = m.runPostActions(ctx, m.currentTask)
+	}
 
 	// continue after the completion according to config
 	switch m.onSessionEnd {
@@ -284,14 +285,14 @@ func (m *Model) recordSession() {
 	m.sessionSummary.AddSession(m.currentTaskType, m.elapsed)
 
 	// return if no database is configured
-	if m.repo == nil {
+	if m.recorder == nil {
 		return
 	}
 
-	if err := m.repo.CreateSession(
+	if err := m.recorder.RecordSession(
 		time.Now(),
 		m.elapsed,
-		db.GetSessionType(m.currentTaskType),
+		m.currentTaskType,
 	); err != nil {
 		log.Printf("failed to record session: %v", err)
 	}

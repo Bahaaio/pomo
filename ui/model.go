@@ -2,12 +2,11 @@ package ui
 
 import (
 	"context"
-	"log"
 	"sync"
 	"time"
 
+	"github.com/Bahaaio/pomo/actions"
 	"github.com/Bahaaio/pomo/config"
-	"github.com/Bahaaio/pomo/db"
 	"github.com/Bahaaio/pomo/ui/ascii"
 	"github.com/Bahaaio/pomo/ui/colors"
 	"github.com/Bahaaio/pomo/ui/confirm"
@@ -48,11 +47,23 @@ type Model struct {
 	timerFont       ascii.Font
 	asciiTimerStyle lipgloss.Style
 
-	// databse
-	repo *db.SessionRepo
+	// dependencies
+	recorder       SessionRecorder
+	runPostActions actions.Runner
 }
 
-func NewModel(taskType config.TaskType, cfg config.Config) Model {
+// SessionRecorder persists completed sessions. A nil recorder means the
+// database is unavailable and the session summary is kept in memory only.
+type SessionRecorder interface {
+	RecordSession(startedAt time.Time, duration time.Duration, taskType config.TaskType) error
+}
+
+func NewModel(
+	taskType config.TaskType,
+	cfg config.Config,
+	recorder SessionRecorder,
+	runPostActions actions.Runner,
+) Model {
 	task := taskType.GetTask()
 
 	var timerFont ascii.Font
@@ -67,18 +78,10 @@ func NewModel(taskType config.TaskType, cfg config.Config) Model {
 
 	sessionSummary := summary.SessionSummary{}
 
-	database, err := db.Connect()
-	var repo *db.SessionRepo
-
-	if err != nil {
+	if recorder == nil {
 		// gracefully handle database connection failure
-		// fallback to in-memory summary only (nil repo)
-		log.Printf("failed to initialize database: %v", err)
-
-		// mark database as unavailable in the session summary
+		// fallback to in-memory summary only
 		sessionSummary.SetDatabaseUnavailable()
-	} else {
-		repo = db.NewSessionRepo(database)
 	}
 
 	return Model{
@@ -101,7 +104,8 @@ func NewModel(taskType config.TaskType, cfg config.Config) Model {
 		timerFont:       timerFont,
 		asciiTimerStyle: timerStyle,
 
-		repo: repo,
+		recorder:       recorder,
+		runPostActions: runPostActions,
 	}
 }
 

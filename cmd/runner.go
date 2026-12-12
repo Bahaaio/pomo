@@ -5,7 +5,9 @@ import (
 	"log"
 	"time"
 
+	"github.com/Bahaaio/pomo/actions"
 	"github.com/Bahaaio/pomo/config"
+	"github.com/Bahaaio/pomo/db"
 	"github.com/Bahaaio/pomo/ui"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
@@ -25,7 +27,17 @@ func runTask(taskType config.TaskType, cmd *cobra.Command) {
 
 	log.Printf("starting %v session: %v", taskType.GetTask().Title, taskType.GetTask().Duration)
 
-	m := ui.NewModel(taskType, config.C)
+	store, err := db.Connect()
+	var recorder ui.SessionRecorder
+
+	if err != nil {
+		log.Printf("failed to initialize database: %v", err)
+	} else {
+		defer store.Close()
+		recorder = sessionRecorder{repo: db.NewSessionRepo(store)}
+	}
+
+	m := ui.NewModel(taskType, config.C, recorder, actions.RunPostActions)
 	p := tea.NewProgram(m, tea.WithAltScreen())
 
 	finalModel, err := p.Run()
@@ -35,6 +47,15 @@ func runTask(taskType config.TaskType, cmd *cobra.Command) {
 
 	// print session summary
 	finalModel.(ui.Model).GetSessionSummary().Print()
+}
+
+// sessionRecorder adapts the database repository to the UI's session recorder.
+type sessionRecorder struct {
+	repo *db.SessionRepo
+}
+
+func (r sessionRecorder) RecordSession(startedAt time.Time, duration time.Duration, taskType config.TaskType) error {
+	return r.repo.CreateSession(startedAt, duration, db.GetSessionType(taskType))
 }
 
 // parses the arguments and sets the duration

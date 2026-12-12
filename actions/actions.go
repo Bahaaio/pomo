@@ -14,6 +14,10 @@ import (
 
 var CommandTimeout = 5 * time.Second
 
+// Runner starts the post-session actions and returns a wait group that
+// completes when they finish.
+type Runner func(ctx context.Context, task config.Task) *sync.WaitGroup
+
 // RunPostActions sends task notification and runs post commands using goroutines
 //
 // returns a wait group to wait for their completion
