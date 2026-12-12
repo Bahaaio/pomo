@@ -155,24 +155,23 @@ func setDefaults() {
 
 // returns the path to the config file if it exists
 func getConfigFile() (string, error) {
-	var err error
-
 	// check current directory
-	if _, err = os.Stat(ConfigFile); err == nil {
+	if _, err := os.Stat(ConfigFile); err == nil {
 		return ConfigFile, nil
 	}
 
 	// check config directory
-	var configDir string
-	if configDir, err = getConfigDir(); err == nil {
-		configPath := filepath.Join(configDir, ConfigFile)
-
-		if _, err := os.Stat(configPath); err == nil {
-			return configPath, nil
-		}
+	configDir, err := getConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("config file not found: %w", err)
 	}
 
-	return "", fmt.Errorf("config file not found: %w", err)
+	configPath := filepath.Join(configDir, ConfigFile)
+	if _, err := os.Stat(configPath); err == nil {
+		return configPath, nil
+	}
+
+	return "", errors.New("config file not found")
 }
 
 // returns the config directory for the app

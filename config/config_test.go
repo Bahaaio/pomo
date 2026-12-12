@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -182,6 +183,20 @@ longBreak:
 	assert.False(t, C.LongBreak.Enabled, "Long break should be disabled")
 	assert.Equal(t, 1, C.LongBreak.After, "Long break should be after 1 session")
 	assert.Equal(t, 16*time.Minute, C.LongBreak.Duration, "Long break duration should be 16 minutes")
+}
+
+func TestGetConfigFileMissing(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("getConfigDir uses os.UserConfigDir on windows")
+	}
+
+	// point the user config directory at an empty directory
+	t.Setenv("HOME", t.TempDir())
+
+	_, err := getConfigFile()
+
+	assert.EqualError(t, err, "config file not found")
+	assert.NotContains(t, err.Error(), "%!w")
 }
 
 func TestExpandPath(t *testing.T) {
