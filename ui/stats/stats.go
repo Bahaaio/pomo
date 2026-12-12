@@ -22,12 +22,23 @@ var errStyle = lipgloss.NewStyle().
 	Foreground(colors.ErrorMessageFg).
 	AlignHorizontal(lipgloss.Center)
 
+// Reader is the read side of the session store used by the stats view.
+type Reader interface {
+	GetAllTimeStats() (db.AllTimeStats, error)
+	GetWeeklyStats() ([]db.DailyStat, error)
+	GetLastMonthsStats(numberOfMonths int) ([]db.DailyStat, error)
+	GetStreakStats() (db.StreakStats, error)
+}
+
 type Model struct {
 	// components
 	durationRatio components.DurationRatio
 	barChart      components.BarChart
 	heatMap       components.HeatMap
 	streak        components.Streak
+
+	// data source
+	reader Reader
 
 	// error message
 	err error
@@ -44,13 +55,14 @@ type Model struct {
 	quitting      bool
 }
 
-func New() Model {
+func New(reader Reader) Model {
 	return Model{
 		durationRatio: components.NewDurationRatio(durationRatioWidth),
 		barChart:      components.NewBarChart(barChartHeight),
 		heatMap:       components.NewHeatMap(),
 		streak:        components.NewStreak(),
 		help:          help.New(),
+		reader:        reader,
 	}
 }
 
@@ -65,32 +77,29 @@ type errMsg struct {
 	err error
 }
 
-// fetchStats retrieves statistics from the database and returns them as a statsMsg.
+// fetchStats retrieves statistics from the reader and returns them as a statsMsg.
 // If an error occurs, it returns an errMsg instead.
-func fetchStats() tea.Msg {
-	database, err := db.Connect()
-	if err != nil {
+func fetchStats(reader Reader) tea.Msg {
+	if reader == nil {
 		return errMsg{err: errors.New("failed to connect to the database")}
 	}
 
-	repo := db.NewSessionRepo(database)
-
-	stats, err := repo.GetAllTimeStats()
+	stats, err := reader.GetAllTimeStats()
 	if err != nil {
 		return errMsg{err: errors.New("failed to fetch all-time stats")}
 	}
 
-	weeklyStats, err := repo.GetWeeklyStats()
+	weeklyStats, err := reader.GetWeeklyStats()
 	if err != nil {
 		return errMsg{err: errors.New("failed to fetch weekly stats")}
 	}
 
-	monthlyStats, err := repo.GetLastMonthsStats(components.NumberOfMonths)
+	monthlyStats, err := reader.GetLastMonthsStats(components.NumberOfMonths)
 	if err != nil {
 		return errMsg{err: errors.New("failed to fetch heatmap stats")}
 	}
 
-	streakStats, err := repo.GetStreakStats()
+	streakStats, err := reader.GetStreakStats()
 	if err != nil {
 		return errMsg{err: errors.New("failed to fetch streak stats")}
 	}
@@ -104,7 +113,9 @@ func fetchStats() tea.Msg {
 }
 
 func (m Model) Init() tea.Cmd {
-	return fetchStats
+	return func() tea.Msg {
+		return fetchStats(m.reader)
+	}
 }
 
 func (m Model) View() string {
