@@ -232,15 +232,15 @@ work:
 
 #### Timer Controls
 
-| Key            | Action                    |
-| -------------- | ------------------------- |
-| `↑` / `k`      | Increase time by 1 minute |
-| `Space`        | Pause/Resume timer        |
-| `←` / `h`      | Reset to initial duration |
-| `s`            | Skip to next session      |
-| `q` / `Ctrl+C` | Quit                      |
+| Key             | Action                    |
+| --------------- | ------------------------- |
+| `↑` / `k`       | Increase time by 1 minute |
+| `Space`         | Pause/Resume timer        |
+| `←` / `h`       | Reset to initial duration |
+| `→` / `l` / `s` | Skip to next session      |
+| `q` / `Ctrl+C`  | Quit                      |
 
-> Skip button skips directly to the next session, bypassing any prompts
+> Skip key skips directly to the next session, bypassing any prompts
 
 #### Confirmation Dialog
 
