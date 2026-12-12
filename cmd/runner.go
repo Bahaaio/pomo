@@ -34,7 +34,7 @@ func runTask(taskType config.TaskType, cmd *cobra.Command) {
 		log.Printf("failed to initialize database: %v", err)
 	} else {
 		defer store.Close()
-		recorder = sessionRecorder{repo: db.NewSessionRepo(store)}
+		recorder = dbSessionRecorder{repo: db.NewSessionRepo(store)}
 	}
 
 	m := ui.NewModel(taskType, config.C, recorder, actions.RunPostActions)
@@ -49,12 +49,12 @@ func runTask(taskType config.TaskType, cmd *cobra.Command) {
 	finalModel.(ui.Model).GetSessionSummary().Print()
 }
 
-// sessionRecorder adapts the database repository to the UI's session recorder.
-type sessionRecorder struct {
+// dbSessionRecorder adapts the database repository to the UI's session recorder.
+type dbSessionRecorder struct {
 	repo *db.SessionRepo
 }
 
-func (r sessionRecorder) RecordSession(startedAt time.Time, duration time.Duration, taskType config.TaskType) error {
+func (r dbSessionRecorder) RecordSession(startedAt time.Time, duration time.Duration, taskType config.TaskType) error {
 	return r.repo.CreateSession(startedAt, duration, db.GetSessionType(taskType))
 }
 
