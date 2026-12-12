@@ -219,12 +219,12 @@ func (m *Model) nextSession() tea.Cmd {
 	}
 
 	nextTaskType := m.currentTaskType.Opposite()
-	return m.startSession(nextTaskType, *nextTaskType.GetTask(), false)
+	return m.startSession(nextTaskType, *m.cfg.Task(nextTaskType), false)
 }
 
 // starts a long break session
 func (m *Model) longBreakSession() tea.Cmd {
-	longBreak := *config.BreakTask.GetTask()
+	longBreak := *m.cfg.Task(config.BreakTask)
 	longBreak.Duration = m.longBreak.Duration
 	longBreak.Title = "long " + longBreak.Title
 
@@ -235,7 +235,7 @@ func (m *Model) longBreakSession() tea.Cmd {
 func (m *Model) shortSession() tea.Cmd {
 	shortTask := m.currentTask
 	shortTask.Duration = 2 * time.Minute // TODO: make configurable
-	shortTask.Title = "short " + m.currentTaskType.GetTask().Title
+	shortTask.Title = "short " + m.cfg.Task(m.currentTaskType).Title
 
 	return m.startSession(m.currentTaskType, shortTask, true)
 }

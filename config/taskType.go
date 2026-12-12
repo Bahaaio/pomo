@@ -7,11 +7,12 @@ const (
 	BreakTask
 )
 
-func (t TaskType) GetTask() *Task {
+// Task returns the task for the given task type.
+func (c *Config) Task(t TaskType) *Task {
 	if t == BreakTask {
-		return &C.Break
+		return &c.Break
 	}
-	return &C.Work
+	return &c.Work
 }
 
 func (t TaskType) Opposite() TaskType {
@@ -19,8 +20,4 @@ func (t TaskType) Opposite() TaskType {
 		return BreakTask
 	}
 	return WorkTask
-}
-
-func (t TaskType) String() string {
-	return t.GetTask().Title
 }

@@ -61,7 +61,6 @@ type Config struct {
 var (
 	//go:embed pomo.png
 	Icon []byte
-	C    Config
 
 	DefaultConfig = map[string]any{
 		"onSessionEnd": "ask",
@@ -98,58 +97,62 @@ var (
 	}
 )
 
-func Setup() {
+// Load reads the configuration from the repository-local file or the user
+// config directory, falling back to defaults when no file is found.
+func Load() (Config, error) {
+	v := viper.New()
+	setDefaults(v)
+
 	if configFile, err := getConfigFile(); err == nil {
 		log.Println("using config file:", configFile)
-		viper.SetConfigFile(configFile)
+		v.SetConfigFile(configFile)
 	} else {
-		log.Println("could not get user config dir:", err)
+		log.Println("no config file found, using defaults:", err)
 	}
 
-	log.Println("setting default config values")
-	setDefaults()
+	return load(v)
 }
 
-func LoadConfig() error {
+func load(v *viper.Viper) (Config, error) {
 	log.Println("loading config")
 
 	// fall back to defaults if no config file is found
-	if err := viper.ReadInConfig(); err != nil {
+	if err := v.ReadInConfig(); err != nil {
 		log.Println("no config file found, using defaults:", err)
 	} else {
-		log.Println("read config:", viper.ConfigFileUsed())
+		log.Println("read config:", v.ConfigFileUsed())
 	}
 
-	err := viper.Unmarshal(&C)
-	if err != nil {
-		return err
+	var cfg Config
+	if err := v.Unmarshal(&cfg); err != nil {
+		return Config{}, err
 	}
-	log.Println("Unmarshaled config:", C)
+	log.Println("unmarshaled config:", cfg)
 
-	if C.LongBreak.After <= 0 {
-		log.Printf("invalid long break steps %d, defaulting to 4", C.LongBreak.After)
-		C.LongBreak.After = 4
+	if cfg.LongBreak.After <= 0 {
+		log.Printf("invalid long break steps %d, defaulting to 4", cfg.LongBreak.After)
+		cfg.LongBreak.After = 4
 	}
 
 	homedir, err := os.UserHomeDir()
 	if err != nil {
-		return fmt.Errorf("could not get user home directory: %w; please ensure $HOME is set correctly", err)
+		return Config{}, fmt.Errorf("could not get user home directory: %w; please ensure $HOME is set correctly", err)
 	}
 
 	// expand notification icon paths
-	C.Work.Notification.Icon = expandPath(C.Work.Notification.Icon, homedir)
-	C.Break.Notification.Icon = expandPath(C.Break.Notification.Icon, homedir)
+	cfg.Work.Notification.Icon = expandPath(cfg.Work.Notification.Icon, homedir)
+	cfg.Break.Notification.Icon = expandPath(cfg.Break.Notification.Icon, homedir)
 
 	// expand post command paths
-	C.Work.Then = expandCommands(C.Work.Then, homedir)
-	C.Break.Then = expandCommands(C.Break.Then, homedir)
+	cfg.Work.Then = expandCommands(cfg.Work.Then, homedir)
+	cfg.Break.Then = expandCommands(cfg.Break.Then, homedir)
 
-	return nil
+	return cfg, nil
 }
 
-func setDefaults() {
+func setDefaults(v *viper.Viper) {
 	for key, value := range DefaultConfig {
-		viper.SetDefault(key, value)
+		v.SetDefault(key, value)
 	}
 }
 

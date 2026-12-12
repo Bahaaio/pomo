@@ -29,6 +29,7 @@ type Model struct {
 	elapsed  time.Duration
 
 	// state
+	cfg              config.Config
 	width, height    int // window dimensions
 	onSessionEnd     string
 	sessionState     SessionState
@@ -64,7 +65,7 @@ func NewModel(
 	recorder SessionRecorder,
 	runPostActions actions.Runner,
 ) Model {
-	task := taskType.GetTask()
+	task := cfg.Task(taskType)
 
 	var timerFont ascii.Font
 	timerStyle := lipgloss.NewStyle()
@@ -92,6 +93,7 @@ func NewModel(
 		timer:    timer.New(task.Duration),
 		duration: task.Duration,
 
+		cfg:             cfg,
 		onSessionEnd:    cfg.OnSessionEnd,
 		sessionState:    Running,
 		currentTaskType: taskType,

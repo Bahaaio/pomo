@@ -13,7 +13,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var version = "1.2.1"
+var (
+	version = "1.2.1"
+	cfg     config.Config
+)
 
 var rootCmd = &cobra.Command{
 	Use:     "pomo [work duration] [break duration]",
@@ -56,10 +59,12 @@ func init() {
 func initConfig() {
 	log.Println("initializing config")
 
-	config.Setup()
-	if err := config.LoadConfig(); err != nil {
+	loaded, err := config.Load()
+	if err != nil {
 		die(fmt.Errorf("could not load config: %w", err))
 	}
+
+	cfg = loaded
 }
 
 func initLogging() {
