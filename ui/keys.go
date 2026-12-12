@@ -40,8 +40,8 @@ var keyMap = KeyMap{
 		key.WithHelp("space", "pause/resume"),
 	),
 	Skip: key.NewBinding(
-		key.WithKeys("s"),
-		key.WithHelp("s", "skip"),
+		key.WithKeys("s", "l", "right"),
+		key.WithHelp("→", "skip"),
 	),
 	Quit: key.NewBinding(
 		key.WithKeys("ctrl+c", "q"),
