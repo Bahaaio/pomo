@@ -104,11 +104,13 @@ winget install Bahaaio.pomo
 go install github.com/Bahaaio/pomo@latest
 ```
 
-### Pre-built Binaries
-
-Download pre-built binaries from the [releases page](https://github.com/Bahaaio/pomo/releases/latest).
-
 ### Nix
+
+`pomo` is packaged in [nixpkgs](https://search.nixos.org/packages?query=pomo).
+
+```bash
+nix shell nixpkgs#pomo
+```
 
 <details>
 <summary>❄️ Nix flake installation</summary>
@@ -139,6 +141,10 @@ nix run github:Bahaaio/pomo
 ```
 
 </details>
+
+### Pre-built Binaries
+
+Download pre-built binaries from the [releases page](https://github.com/Bahaaio/pomo/releases/latest).
 
 ### Build from Source
 
