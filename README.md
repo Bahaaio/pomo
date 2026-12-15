@@ -109,6 +109,7 @@ go install github.com/Bahaaio/pomo@latest
 Download pre-built binaries from the [releases page](https://github.com/Bahaaio/pomo/releases/latest).
 
 ### Nix
+pomo is already in nixpkgs as [pomo](https://search.nixos.org/packages?channel=26.11&query=pomo#show=pomo), the package is in 26.11 and unstable versions of nixpkgs, you can also install it as a flake following below instructions:
 
 <details>
 <summary>❄️ Nix flake installation</summary>
