@@ -20,7 +20,7 @@ const (
 
 func (m *Model) buildConfirmDialogView() string {
 	idle := time.Since(m.confirmStartTime).Truncate(time.Second)
-	title := m.currentTaskType.Opposite().GetTask().Title
+	title := m.cfg.Task(m.currentTaskType.Opposite()).Title
 
 	// if we're prompting to start a long break
 	if m.cyclePosition == m.longBreak.After {

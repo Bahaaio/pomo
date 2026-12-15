@@ -62,23 +62,16 @@ func (f *fakePostActions) run(ctx context.Context, task config.Task) *sync.WaitG
 	return f.wg
 }
 
-// pinConfig sets the global config that GetTask reads and restores it when the
-// test ends.
-func pinConfig(t *testing.T) config.Config {
+// testConfig returns a config value the models are built from.
+func testConfig(t *testing.T) config.Config {
 	t.Helper()
 
-	previous := config.C
-	t.Cleanup(func() { config.C = previous })
-
-	cfg := config.Config{
+	return config.Config{
 		OnSessionEnd: "quit",
 		Work:         config.Task{Title: "work", Duration: 25 * time.Minute},
 		Break:        config.Task{Title: "break", Duration: 5 * time.Minute},
 		LongBreak:    config.LongBreak{Enabled: true, After: 4, Duration: 15 * time.Minute},
 	}
-	config.C = cfg
-
-	return cfg
 }
 
 // newTestModel builds a Model without NewModel so tests control its
@@ -86,8 +79,8 @@ func pinConfig(t *testing.T) config.Config {
 func newTestModel(t *testing.T) *Model {
 	t.Helper()
 
-	cfg := pinConfig(t)
-	task := config.C.Work
+	cfg := testConfig(t)
+	task := cfg.Work
 
 	return &Model{
 		progressBar:   progress.New(),
@@ -97,6 +90,7 @@ func newTestModel(t *testing.T) *Model {
 		timer:    timer.New(task.Duration),
 		duration: task.Duration,
 
+		cfg:             cfg,
 		onSessionEnd:    cfg.OnSessionEnd,
 		sessionState:    Running,
 		currentTaskType: config.WorkTask,
@@ -145,7 +139,7 @@ func printSummary(t *testing.T, s summary.SessionSummary) string {
 }
 
 func TestNewModelWithRecorder(t *testing.T) {
-	cfg := pinConfig(t)
+	cfg := testConfig(t)
 	recorder := &fakeRecorder{}
 
 	m := NewModel(config.WorkTask, cfg, recorder, nil)
@@ -160,7 +154,7 @@ func TestNewModelWithRecorder(t *testing.T) {
 }
 
 func TestNewModelWithoutRecorder(t *testing.T) {
-	cfg := pinConfig(t)
+	cfg := testConfig(t)
 
 	m := NewModel(config.WorkTask, cfg, nil, nil)
 	m.elapsed = time.Minute
@@ -319,7 +313,7 @@ func TestStartSession(t *testing.T) {
 		m.commandsWg = &sync.WaitGroup{}
 		m.commandsCancel = func() { cancelled = true }
 
-		m.startSession(config.BreakTask, config.C.Break, false)
+		m.startSession(config.BreakTask, m.cfg.Break, false)
 
 		assert.False(t, cancelled, "start mode lets background commands finish")
 	})
@@ -389,7 +383,7 @@ func TestNextSessionLongBreakCycle(t *testing.T) {
 func TestShortSession(t *testing.T) {
 	m := newTestModel(t)
 	m.currentTaskType = config.WorkTask
-	m.currentTask = config.C.Work
+	m.currentTask = m.cfg.Work
 
 	m.shortSession()
 

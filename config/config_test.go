@@ -5,11 +5,13 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 var homeDir string
@@ -33,23 +35,19 @@ work:
   title: custom work
 `
 
-	setupViper()
-	writeAndLoadConfig(t, testConfig)
+	cfg := writeAndLoadConfig(t, testConfig)
 
-	assert.Equal(t, "ask", C.OnSessionEnd, "OnSessionEnd should be 'ask'")
-	assert.Equal(t, 31*time.Minute, C.Work.Duration, "Work duration should be 31 minutes")
-	assert.Equal(t, "custom work", C.Work.Title, "Work title should be 'custom work'")
+	assert.Equal(t, "ask", cfg.OnSessionEnd, "OnSessionEnd should be 'ask'")
+	assert.Equal(t, 31*time.Minute, cfg.Work.Duration, "Work duration should be 31 minutes")
+	assert.Equal(t, "custom work", cfg.Work.Title, "Work title should be 'custom work'")
 }
 
 func TestLoadConfigDefaults(t *testing.T) {
-	setupViper()
+	// load an empty config file: the built-in defaults should fill it in
+	cfg := writeAndLoadConfig(t, "")
 
-	// load config with no config file present (should use defaults)
-	writeAndLoadConfig(t, "")
-
-	// compare loaded config with expected defaults
-	defaults := getDefaultConfig()
-	assertConfigMatches(t, defaults, C)
+	defaults := getDefaultConfig(t)
+	assertConfigMatches(t, defaults, cfg)
 }
 
 func TestLoadConfigPartialUpdate(t *testing.T) {
@@ -64,24 +62,23 @@ longBreak:
   after: 3
 `
 
-	setupViper()
-	writeAndLoadConfig(t, partialConfig)
+	cfg := writeAndLoadConfig(t, partialConfig)
 
 	// test overridden values
-	assert.Equal(t, "quit", C.OnSessionEnd, "OnSessionEnd should be 'quit'")
-	assert.Equal(t, 30*time.Minute, C.Work.Duration, "Work duration should be 30 minutes")
-	assert.Equal(t, "custom work", C.Work.Title, "Work title should be 'custom work'")
-	assert.Equal(t, "#FF0000", C.ASCIIArt.Color, "ASCII art color should be '#FF0000'")
-	assert.Equal(t, 3, C.LongBreak.After, "Long break should be after 3 sessions")
+	assert.Equal(t, "quit", cfg.OnSessionEnd, "OnSessionEnd should be 'quit'")
+	assert.Equal(t, 30*time.Minute, cfg.Work.Duration, "Work duration should be 30 minutes")
+	assert.Equal(t, "custom work", cfg.Work.Title, "Work title should be 'custom work'")
+	assert.Equal(t, "#FF0000", cfg.ASCIIArt.Color, "ASCII art color should be '#FF0000'")
+	assert.Equal(t, 3, cfg.LongBreak.After, "Long break should be after 3 sessions")
 
-	defaults := getDefaultConfig()
+	defaults := getDefaultConfig(t)
 
 	// test default values
-	assert.Equal(t, defaults.Break.Duration, C.Break.Duration)
-	assert.Equal(t, defaults.Break.Title, C.Break.Title)
-	assert.Equal(t, defaults.Work.Notification.Title, C.Work.Notification.Title)
-	assert.Equal(t, defaults.ASCIIArt.Enabled, C.ASCIIArt.Enabled)
-	assert.Equal(t, defaults.ASCIIArt.Font, C.ASCIIArt.Font)
+	assert.Equal(t, defaults.Break.Duration, cfg.Break.Duration)
+	assert.Equal(t, defaults.Break.Title, cfg.Break.Title)
+	assert.Equal(t, defaults.Work.Notification.Title, cfg.Work.Notification.Title)
+	assert.Equal(t, defaults.ASCIIArt.Enabled, cfg.ASCIIArt.Enabled)
+	assert.Equal(t, defaults.ASCIIArt.Font, cfg.ASCIIArt.Font)
 }
 
 func TestLoadConfigThenCommands(t *testing.T) {
@@ -93,8 +90,7 @@ work:
     - ["python", "~/scripts/work-done.py"]
 `
 
-	setupViper()
-	writeAndLoadConfig(t, configYAML)
+	cfg := writeAndLoadConfig(t, configYAML)
 
 	// Test work then commands
 	expectedThen := [][]string{
@@ -102,7 +98,7 @@ work:
 		{"osascript", "-e", "display notification \"Break time!\""},
 		{"python", homeDir + "/scripts/work-done.py"},
 	}
-	assert.Equal(t, expectedThen, C.Work.Then, "Work then commands should match")
+	assert.Equal(t, expectedThen, cfg.Work.Then, "Work then commands should match")
 }
 
 func TestLoadConfigAllFieldsComprehensive(t *testing.T) {
@@ -141,47 +137,74 @@ longBreak:
   duration: 16m
 `
 
-	setupViper()
-	writeAndLoadConfig(t, configYAML)
+	cfg := writeAndLoadConfig(t, configYAML)
 
 	// main config
-	assert.Equal(t, "start", C.OnSessionEnd, "OnSessionEnd should be 'start'")
+	assert.Equal(t, "start", cfg.OnSessionEnd, "OnSessionEnd should be 'start'")
 
 	// ASCII art
-	assert.True(t, C.ASCIIArt.Enabled, "ASCII art should be enabled")
-	assert.Equal(t, "ansi", C.ASCIIArt.Font, "ASCII art font should be 'ansi'")
-	assert.Equal(t, "#FF5733", C.ASCIIArt.Color, "ASCII art color should be '#FF5733")
+	assert.True(t, cfg.ASCIIArt.Enabled, "ASCII art should be enabled")
+	assert.Equal(t, "ansi", cfg.ASCIIArt.Font, "ASCII art font should be 'ansi'")
+	assert.Equal(t, "#FF5733", cfg.ASCIIArt.Color, "ASCII art color should be '#FF5733")
 
 	// work task
-	assert.Equal(t, 45*time.Minute, C.Work.Duration, "Work duration should be 45 minutes")
-	assert.Equal(t, "Deep work session", C.Work.Title, "Work title should match")
+	assert.Equal(t, 45*time.Minute, cfg.Work.Duration, "Work duration should be 45 minutes")
+	assert.Equal(t, "Deep work session", cfg.Work.Title, "Work title should match")
 	expectedWorkThen := [][]string{{"echo", "work completed"}, {"notify-send", "Break time!"}}
-	assert.Equal(t, expectedWorkThen, C.Work.Then, "Work then commands should match")
+	assert.Equal(t, expectedWorkThen, cfg.Work.Then, "Work then commands should match")
 
 	// work notification
-	assert.True(t, C.Work.Notification.Enabled, "Work notification should be enabled")
-	assert.True(t, C.Work.Notification.Urgent, "Work notification should be urgent")
-	assert.Equal(t, "Work Complete! 🎉", C.Work.Notification.Title, "Work notification title should match")
-	assert.Equal(t, "Time for a well-deserved break", C.Work.Notification.Message, "Work notification message should match")
-	assert.Equal(t, `C:\User\image.svg`, C.Work.Notification.Icon, "Work notification icon should be expanded")
+	assert.True(t, cfg.Work.Notification.Enabled, "Work notification should be enabled")
+	assert.True(t, cfg.Work.Notification.Urgent, "Work notification should be urgent")
+	assert.Equal(t, "Work Complete! 🎉", cfg.Work.Notification.Title, "Work notification title should match")
+	assert.Equal(t, "Time for a well-deserved break", cfg.Work.Notification.Message, "Work notification message should match")
+	assert.Equal(t, `C:\User\image.svg`, cfg.Work.Notification.Icon, "Work notification icon should be expanded")
 
 	// break task
-	assert.Equal(t, 15*time.Minute, C.Break.Duration, "Break duration should be 15 minutes")
-	assert.Equal(t, "Relaxation break", C.Break.Title, "Break title should match")
+	assert.Equal(t, 15*time.Minute, cfg.Break.Duration, "Break duration should be 15 minutes")
+	assert.Equal(t, "Relaxation break", cfg.Break.Title, "Break title should match")
 	expectedBreakThen := [][]string{{"echo", "break finished"}}
-	assert.Equal(t, expectedBreakThen, C.Break.Then, "Break then commands should match")
+	assert.Equal(t, expectedBreakThen, cfg.Break.Then, "Break then commands should match")
 
 	// break notification
-	assert.False(t, C.Break.Notification.Enabled, "Break notification should be disabled")
-	assert.True(t, C.Break.Notification.Urgent, "Break notification should be urgent")
-	assert.Equal(t, "Break Over! 😴", C.Break.Notification.Title, "Break notification title should match")
-	assert.Equal(t, "Back to productive work", C.Break.Notification.Message, "Break notification message should match")
-	assert.Equal(t, "/abs/path/break-icon.png", C.Break.Notification.Icon, "Break notification icon should match")
+	assert.False(t, cfg.Break.Notification.Enabled, "Break notification should be disabled")
+	assert.True(t, cfg.Break.Notification.Urgent, "Break notification should be urgent")
+	assert.Equal(t, "Break Over! 😴", cfg.Break.Notification.Title, "Break notification title should match")
+	assert.Equal(t, "Back to productive work", cfg.Break.Notification.Message, "Break notification message should match")
+	assert.Equal(t, "/abs/path/break-icon.png", cfg.Break.Notification.Icon, "Break notification icon should match")
 
 	// long break
-	assert.False(t, C.LongBreak.Enabled, "Long break should be disabled")
-	assert.Equal(t, 1, C.LongBreak.After, "Long break should be after 1 session")
-	assert.Equal(t, 16*time.Minute, C.LongBreak.Duration, "Long break duration should be 16 minutes")
+	assert.False(t, cfg.LongBreak.Enabled, "Long break should be disabled")
+	assert.Equal(t, 1, cfg.LongBreak.After, "Long break should be after 1 session")
+	assert.Equal(t, 16*time.Minute, cfg.LongBreak.Duration, "Long break duration should be 16 minutes")
+}
+
+func TestConfigTask(t *testing.T) {
+	cfg := Config{
+		Work:  Task{Title: "work"},
+		Break: Task{Title: "break"},
+	}
+
+	assert.Equal(t, "work", cfg.Task(WorkTask).Title)
+	assert.Equal(t, "break", cfg.Task(BreakTask).Title)
+
+	// the returned pointer addresses the config's own task
+	assert.Same(t, &cfg.Work, cfg.Task(WorkTask))
+	assert.Same(t, &cfg.Break, cfg.Task(BreakTask))
+}
+
+func TestGetConfigFileMissing(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("getConfigDir uses os.UserConfigDir on windows")
+	}
+
+	// point the user config directory at an empty directory
+	t.Setenv("HOME", t.TempDir())
+
+	_, err := getConfigFile()
+
+	assert.EqualError(t, err, "config file not found")
+	assert.NotContains(t, err.Error(), "%!w")
 }
 
 func TestExpandPath(t *testing.T) {
@@ -250,46 +273,48 @@ func TestExpandPath(t *testing.T) {
 	}
 }
 
-func setupViper() {
-	viper.Reset()
-	C = Config{} // reset global config
+// writeAndLoadConfig writes contents to a temporary config file and loads it.
+func writeAndLoadConfig(t *testing.T, contents string) Config {
+	t.Helper()
 
-	viper.SetConfigName(AppName)
-	viper.SetConfigType("yaml")
+	path := filepath.Join(t.TempDir(), ConfigFile)
+	require.NoError(t, os.WriteFile(path, []byte(contents), 0o644), "failed to write test config")
 
-	setDefaults()
+	return loadConfigFile(t, path)
 }
 
-func writeAndLoadConfig(t *testing.T, config string) {
-	tempDir := t.TempDir()
-	configFile := filepath.Join(tempDir, ConfigFile)
+// loadConfigFile assembles the loader and reads one explicit file, mirroring
+// what Load does after it resolves a path.
+func loadConfigFile(t *testing.T, path string) Config {
+	t.Helper()
 
-	err := os.WriteFile(configFile, []byte(config), 0o644)
-	assert.NoError(t, err, "Failed to write test config")
+	v := viper.New()
+	setDefaults(v)
+	v.SetConfigFile(path)
 
-	viper.AddConfigPath(tempDir)
-	assert.NoError(t, LoadConfig(), "Failed to load config")
+	cfg, err := load(v)
+	require.NoError(t, err, "failed to load config")
+
+	return cfg
 }
 
-func getDefaultConfig() Config {
-	// Create a temporary viper instance to unmarshal defaults
-	tempViper := viper.New()
-	for key, value := range DefaultConfig {
-		tempViper.SetDefault(key, value)
-	}
+// getDefaultConfig returns the config produced by the built-in defaults alone.
+func getDefaultConfig(t *testing.T) Config {
+	t.Helper()
 
-	var config Config
-	if err := tempViper.Unmarshal(&config); err != nil {
-		log.Printf("Failed to unmarshal default config: %v", err)
-		// Return empty config on error
-		return Config{}
-	}
+	v := viper.New()
+	setDefaults(v)
 
-	return config
+	var cfg Config
+	require.NoError(t, v.Unmarshal(&cfg), "failed to unmarshal default config")
+
+	return cfg
 }
 
 // assertConfigMatches validates all fields between expected and actual config
 func assertConfigMatches(t *testing.T, expected Config, actual Config) {
+	t.Helper()
+
 	// main config assertion
 	assert.Equal(t, expected.OnSessionEnd, actual.OnSessionEnd)
 

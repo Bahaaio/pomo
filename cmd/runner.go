@@ -14,18 +14,18 @@ import (
 )
 
 func runTask(taskType config.TaskType, cmd *cobra.Command) {
-	task := taskType.GetTask()
+	task := cfg.Task(taskType)
 
-	if err := parseArguments(cmd.Flags().Args(), task, &config.C.Break); err != nil {
+	if err := parseArguments(cmd.Flags().Args(), task, cfg.Task(config.BreakTask)); err != nil {
 		_ = cmd.Usage()
 		die(err)
 	}
 
-	if err := parseFlags(cmd, &config.C.Work); err != nil {
+	if err := parseFlags(cmd, task); err != nil {
 		die(err)
 	}
 
-	log.Printf("starting %v session: %v", taskType.GetTask().Title, taskType.GetTask().Duration)
+	log.Printf("starting %v session: %v", task.Title, task.Duration)
 
 	store, err := db.Connect()
 	var recorder ui.SessionRecorder
@@ -37,7 +37,7 @@ func runTask(taskType config.TaskType, cmd *cobra.Command) {
 		recorder = dbSessionRecorder{repo: db.NewSessionRepo(store)}
 	}
 
-	m := ui.NewModel(taskType, config.C, recorder, actions.RunPostActions)
+	m := ui.NewModel(taskType, cfg, recorder, actions.RunPostActions)
 	p := tea.NewProgram(m, tea.WithAltScreen())
 
 	finalModel, err := p.Run()
@@ -79,13 +79,13 @@ func parseArguments(args []string, task *config.Task, breakTask *config.Task) er
 	return nil
 }
 
-// parses the flags and sets the title
-func parseFlags(cmd *cobra.Command, workTask *config.Task) error {
+// parses the flags and applies them to the task being started
+func parseFlags(cmd *cobra.Command, task *config.Task) error {
 	title, _ := cmd.Flags().GetString("title")
 
 	// discard empty title
 	if title != "" {
-		workTask.Title = title
+		task.Title = title
 	}
 
 	return nil
