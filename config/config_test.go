@@ -50,6 +50,102 @@ func TestLoadConfigDefaults(t *testing.T) {
 	assertConfigMatches(t, defaults, cfg)
 }
 
+func TestLoadConfigMissingFileUsesDefaults(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("getConfigDir uses os.UserConfigDir on windows")
+	}
+
+	// no config file in the working directory or the user config directory
+	t.Chdir(t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+
+	cfg, err := Load()
+	require.NoError(t, err)
+
+	assertConfigMatches(t, getDefaultConfig(t), cfg)
+}
+
+func TestLoadConfigBrokenFile(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ConfigFile), []byte("work: [unclosed"), 0o644))
+	t.Chdir(dir)
+
+	_, err := Load()
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), ConfigFile)
+	assert.NotContains(t, err.Error(), "%!w")
+}
+
+func TestLoadConfigUnreadableFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file permissions differ on windows")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root can read any file")
+	}
+
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ConfigFile), nil, 0o000))
+	t.Chdir(dir)
+
+	_, err := Load()
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), ConfigFile)
+}
+
+func TestLoadConfigValidation(t *testing.T) {
+	tests := []struct {
+		name      string
+		config    string
+		wantErr   bool
+		wantAfter int
+	}{
+		{
+			name:    "zero after is rejected",
+			config:  "longBreak:\n  after: 0\n",
+			wantErr: true,
+		},
+		{
+			name:    "negative after is rejected",
+			config:  "longBreak:\n  after: -1\n",
+			wantErr: true,
+		},
+		{
+			name:    "zero after is rejected even when disabled",
+			config:  "longBreak:\n  enabled: false\n  after: 0\n",
+			wantErr: true,
+		},
+		{
+			name:      "one after is accepted",
+			config:    "longBreak:\n  after: 1\n",
+			wantAfter: 1,
+		},
+		{
+			name:      "omitted after uses the default",
+			config:    "",
+			wantAfter: 4,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := loadConfigYAML(t, tt.config)
+
+			if tt.wantErr {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "longBreak.after")
+				assert.Contains(t, err.Error(), "greater than 0")
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantAfter, cfg.LongBreak.After)
+		})
+	}
+}
+
 func TestLoadConfigPartialUpdate(t *testing.T) {
 	partialConfig := `
 onSessionEnd: quit
@@ -277,25 +373,27 @@ func TestExpandPath(t *testing.T) {
 func writeAndLoadConfig(t *testing.T, contents string) Config {
 	t.Helper()
 
-	path := filepath.Join(t.TempDir(), ConfigFile)
-	require.NoError(t, os.WriteFile(path, []byte(contents), 0o644), "failed to write test config")
+	cfg, err := loadConfigYAML(t, contents)
+	require.NoError(t, err, "failed to load config")
 
-	return loadConfigFile(t, path)
+	return cfg
 }
 
-// loadConfigFile assembles the loader and reads one explicit file, mirroring
-// what Load does after it resolves a path.
-func loadConfigFile(t *testing.T, path string) Config {
+// loadConfigYAML assembles the loader for one file, mirroring what Load does
+// after it resolves a path.
+func loadConfigYAML(t *testing.T, contents string) (Config, error) {
 	t.Helper()
+
+	path := filepath.Join(t.TempDir(), ConfigFile)
+	require.NoError(t, os.WriteFile(path, []byte(contents), 0o644), "failed to write test config")
 
 	v := viper.New()
 	setDefaults(v)
 	v.SetConfigFile(path)
 
-	cfg, err := load(v)
-	require.NoError(t, err, "failed to load config")
+	require.NoError(t, v.ReadInConfig(), "failed to read config")
 
-	return cfg
+	return decode(v)
 }
 
 // getDefaultConfig returns the config produced by the built-in defaults alone.

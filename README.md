@@ -205,7 +205,7 @@ longBreak:
   # enable long break after a certain number of work sessions
   enabled: true
 
-  # number of work sessions before long break
+  # number of work sessions before a long break (must be at least 1)
   after: 4
 
   # long break duration

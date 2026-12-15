@@ -100,38 +100,38 @@ var (
 // Load reads the configuration from the repository-local file or the user
 // config directory, falling back to defaults when no file is found.
 func Load() (Config, error) {
+	log.Println("loading config")
+
 	v := viper.New()
 	setDefaults(v)
 
-	if configFile, err := getConfigFile(); err == nil {
-		log.Println("using config file:", configFile)
-		v.SetConfigFile(configFile)
-	} else {
+	configFile, err := getConfigFile()
+	if err != nil {
 		log.Println("no config file found, using defaults:", err)
+		return decode(v)
 	}
 
-	return load(v)
+	log.Println("using config file:", configFile)
+	v.SetConfigFile(configFile)
+
+	if err := v.ReadInConfig(); err != nil {
+		return Config{}, fmt.Errorf("%s: %w", configFile, err)
+	}
+	log.Println("read config:", v.ConfigFileUsed())
+
+	return decode(v)
 }
 
-func load(v *viper.Viper) (Config, error) {
-	log.Println("loading config")
-
-	// fall back to defaults if no config file is found
-	if err := v.ReadInConfig(); err != nil {
-		log.Println("no config file found, using defaults:", err)
-	} else {
-		log.Println("read config:", v.ConfigFileUsed())
-	}
-
+// decode turns an already-read viper instance into a Config.
+func decode(v *viper.Viper) (Config, error) {
 	var cfg Config
 	if err := v.Unmarshal(&cfg); err != nil {
 		return Config{}, err
 	}
 	log.Println("unmarshaled config:", cfg)
 
-	if cfg.LongBreak.After <= 0 {
-		log.Printf("invalid long break steps %d, defaulting to 4", cfg.LongBreak.After)
-		cfg.LongBreak.After = 4
+	if err := validate(cfg); err != nil {
+		return Config{}, err
 	}
 
 	homedir, err := os.UserHomeDir()
@@ -154,6 +154,14 @@ func setDefaults(v *viper.Viper) {
 	for key, value := range DefaultConfig {
 		v.SetDefault(key, value)
 	}
+}
+
+func validate(cfg Config) error {
+	if cfg.LongBreak.After <= 0 {
+		return fmt.Errorf("longBreak.after must be greater than 0, got %d", cfg.LongBreak.After)
+	}
+
+	return nil
 }
 
 // returns the path to the config file if it exists
