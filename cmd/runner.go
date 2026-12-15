@@ -13,16 +13,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func runTask(taskType config.TaskType, cmd *cobra.Command) {
+func runTask(cfg config.Config, taskType config.TaskType, cmd *cobra.Command) error {
 	task := cfg.Task(taskType)
 
 	if err := parseArguments(cmd.Flags().Args(), task, cfg.Task(config.BreakTask)); err != nil {
-		_ = cmd.Usage()
-		die(err)
+		return err
 	}
 
 	if err := parseFlags(cmd, task); err != nil {
-		die(err)
+		return err
 	}
 
 	log.Printf("starting %v session: %v", task.Title, task.Duration)
@@ -42,11 +41,14 @@ func runTask(taskType config.TaskType, cmd *cobra.Command) {
 
 	finalModel, err := p.Run()
 	if err != nil {
-		die(err)
+		cmd.SilenceUsage = true
+		return err
 	}
 
 	// print session summary
 	finalModel.(ui.Model).GetSessionSummary().Print()
+
+	return nil
 }
 
 // dbSessionRecorder adapts the database repository to the UI's session recorder.
