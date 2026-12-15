@@ -1,22 +1,39 @@
-name: nix
+name: ci
 
 on:
   push:
     branches:
-      - "*"
+      - main
     paths:
       - "**/*.go"
       - "go.mod"
       - "go.sum"
       - "flake.nix"
       - "flake.lock"
-      - ".github/workflows/nix.yml"
+      - ".github/workflows/ci.yml"
   pull_request:
-    branches:
-      - "main"
 
 jobs:
   build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.0"
+
+      - name: Build
+        run: go build -v ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+  nix:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
