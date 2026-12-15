@@ -32,7 +32,7 @@
 
             src = ./.;
 
-            vendorHash = "sha256-D7pSceBBlQtNCBvEN7j9vwfIBhRfSCWbh71MQBlKKUA=";
+            vendorHash = "sha256-iB9SpIFpbKc5njx3e16J+9jyPlvH6JxnNo2A+Oju5TA=";
 
             ldflags = [
               "-s"
