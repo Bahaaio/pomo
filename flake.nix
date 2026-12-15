@@ -30,7 +30,15 @@
             pname = "pomo";
             version = "1.2.1";
 
-            src = ./.;
+            src = pkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = pkgs.lib.fileset.unions [
+                (pkgs.lib.fileset.fileFilter (file: file.hasExt "go") ./.)
+                ./go.mod
+                ./go.sum
+                ./config/pomo.png
+              ];
+            };
 
             vendorHash = "sha256-iB9SpIFpbKc5njx3e16J+9jyPlvH6JxnNo2A+Oju5TA=";
 
