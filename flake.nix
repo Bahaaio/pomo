@@ -6,7 +6,7 @@
   };
 
   outputs =
-    { nixpkgs, ... }:
+    { self, nixpkgs, ... }:
     let
       allSystems = [
         "x86_64-linux"
@@ -14,18 +14,17 @@
         "x86_64-darwin"
         "aarch64-darwin"
       ];
+
       forAllSystems =
         f:
         nixpkgs.lib.genAttrs allSystems (
           system:
-          f {
-            pkgs = import nixpkgs { inherit system; };
-          }
+          f (import nixpkgs { inherit system; })
         );
     in
     {
       packages = forAllSystems (
-        { pkgs }:
+        pkgs:
         {
           default = pkgs.buildGoModule {
             pname = "pomo";
@@ -48,6 +47,14 @@
               mainProgram = "pomo";
             };
           };
+        }
+      );
+
+      # the package is exposed as a check, so `nix flake check` covers it
+      checks = nixpkgs.lib.genAttrs allSystems (
+        system:
+        {
+          default = self.packages.${system}.default;
         }
       );
     };

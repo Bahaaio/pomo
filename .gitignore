@@ -3,3 +3,4 @@ debug.log
 pomo
 dist/
 *.db
+/result

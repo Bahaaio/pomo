@@ -1,0 +1,34 @@
+name: nix
+
+on:
+  push:
+    branches:
+      - "*"
+    paths:
+      - "**/*.go"
+      - "go.mod"
+      - "go.sum"
+      - "flake.nix"
+      - "flake.lock"
+      - ".github/workflows/nix.yml"
+  pull_request:
+    branches:
+      - "main"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+
+      - name: Set up the Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@v15
+
+      - name: Check
+        run: nix flake check --no-build -L
+
+      - name: Build
+        run: nix build -L .#default --no-link
